@@ -8,7 +8,7 @@ MAIN_PARAMS = $(PARAMS)
 MAIN = ./cmd/serenity
 PREFIX ?= $(shell go env GOPATH)
 
-.PHONY: release docs upgrade diff push upgrade-mod
+.PHONY: release docs upstream push upgrade-mod
 
 build:
 	export GOTOOLCHAIN=local && \
@@ -71,19 +71,13 @@ update:
 	git reset FETCH_HEAD --hard
 	git clean -fdx
 
-diff:
+upstream:
 	git fetch upstream
-	git diff origin/dev..upstream/dev
-
-upgrade:
-	git fetch upstream
-	git branch -f dev upstream/dev
-	git rebase origin/dev dance-crate --onto upstream/dev
+	git log --oneline --no-merges --cherry-pick --right-only dance-crate...upstream/dev
 
 upgrade-mod:
 	sed -Ei 's=(targetlocked/sing-box).*$$=\1 $(shell make -sC ../sing-box modver)=i' ./go.mod
 	go mod tidy
 
 push:
-	git push -f origin dev
-	git push -f origin dance-crate
+	git push origin dance-crate
