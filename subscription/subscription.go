@@ -157,7 +157,9 @@ func (m *Manager) loopUpdate() {
 
 func (m *Manager) updateAll() {
 	for _, subscription := range m.subscriptions {
-		if time.Since(subscription.LastUpdated) < m.updateInterval {
+		// ticks come an interval apart but LastUpdated is set when an update finishes,
+		// so the next tick finds slightly less than an interval since then
+		if time.Since(subscription.LastUpdated) < m.updateInterval/2 {
 			continue
 		}
 		err := m.update(subscription)
