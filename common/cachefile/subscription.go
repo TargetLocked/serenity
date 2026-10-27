@@ -36,7 +36,7 @@ func (c *Subscription) MarshalBinary(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = varbin.Write(&buffer, binary.BigEndian, c.LastEtag)
+	err = varbin.Write(&buffer, binary.BigEndian, c.LastEtag) //nolint:staticcheck // keep the cache file format
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func (c *Subscription) UnmarshalBinary(ctx context.Context, data []byte) error {
 		return err
 	}
 	c.LastUpdated = time.Unix(lastUpdatedUnix, 0)
-	err = varbin.Read(reader, binary.BigEndian, &c.LastEtag)
+	err = varbin.Read(reader, binary.BigEndian, &c.LastEtag) //nolint:staticcheck // keep the cache file format
 	if err != nil {
 		return err
 	}

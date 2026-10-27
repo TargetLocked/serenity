@@ -70,7 +70,7 @@ func resolveDestination(ctx *resolveContext, server option.Outbound) netip.AddrP
 	if serverOptions.IsIP() {
 		return serverOptions.AddrPort()
 	}
-	if serverOptions.IsFqdn() {
+	if serverOptions.IsDomain() {
 		address := lookup(ctx, serverOptions.Fqdn)
 		if address.IsValid() {
 			return netip.AddrPortFrom(address, serverOptions.Port)

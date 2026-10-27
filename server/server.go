@@ -22,7 +22,6 @@ import (
 	"github.com/sagernet/sing/service"
 
 	"github.com/go-chi/chi/v5"
-	"golang.org/x/net/http2"
 )
 
 type Server struct {
@@ -150,10 +149,6 @@ func (s *Server) Start() error {
 	}
 	if s.tlsConfig != nil {
 		err = s.tlsConfig.Start()
-		if err != nil {
-			return err
-		}
-		err = http2.ConfigureServer(s.httpServer, new(http2.Server))
 		if err != nil {
 			return err
 		}
