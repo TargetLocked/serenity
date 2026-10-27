@@ -28,6 +28,9 @@ func (t *Template) renderDNS(ctx context.Context, metadata M.Metadata, options *
 			ReverseMapping: !t.DisableTrafficBypass && metadata.Platform != M.PlatformUnknown && !metadata.Platform.IsApple(),
 			DNSClientOptions: option.DNSClientOptions{
 				Strategy: domainStrategy,
+				Optimistic: &option.OptimisticDNSOptions{
+					Enabled: true,
+				},
 			},
 			Final: DNSDefaultTag,
 		},
