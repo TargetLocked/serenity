@@ -14,9 +14,11 @@ import (
 
 var (
 	bucketSubscription = []byte("subscription")
+	bucketSPKI         = []byte("spki")
 
 	bucketNameList = []string{
 		string(bucketSubscription),
+		string(bucketSPKI),
 	}
 )
 

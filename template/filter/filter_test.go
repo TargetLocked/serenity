@@ -90,3 +90,22 @@ func TestFilter1140(t *testing.T) {
 	require.True(t, options.Experimental.CacheFile.StoreRDRC)
 	require.False(t, options.Experimental.CacheFile.StoreDNS)
 }
+
+func TestFilter1130(t *testing.T) {
+	t.Parallel()
+	trojanOptions := &option.TrojanOutboundOptions{
+		OutboundTLSOptionsContainer: option.OutboundTLSOptionsContainer{
+			TLS: &option.OutboundTLSOptions{Enabled: true, CertificatePublicKeySHA256: [][]byte{{1}}},
+		},
+	}
+	options := &option.Options{
+		Outbounds: []option.Outbound{{Type: C.TypeTrojan, Options: trojanOptions}},
+		Route:     &option.RouteOptions{},
+	}
+	version := semver.ParseVersion("1.12.0")
+	require.NoError(t, Filter(metadata.Metadata{Version: &version}, options))
+
+	require.Empty(t, options.Outbounds[0].Options.(*option.TrojanOutboundOptions).TLS.CertificatePublicKeySHA256)
+	require.True(t, options.Outbounds[0].Options.(*option.TrojanOutboundOptions).TLS.Enabled)
+	require.Len(t, trojanOptions.TLS.CertificatePublicKeySHA256, 1, "subscription outbounds must not be modified")
+}

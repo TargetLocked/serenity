@@ -15,6 +15,7 @@ type ProcessOptions struct {
 	filter  []*regexp.Regexp
 	exclude []*regexp.Regexp
 	rename  []*Rename
+	pinner  *spkiPinner
 }
 
 type Rename struct {
@@ -22,7 +23,7 @@ type Rename struct {
 	To   string
 }
 
-func NewProcessOptions(options option.OutboundProcessOptions) (*ProcessOptions, error) {
+func NewProcessOptions(options option.OutboundProcessOptions, pinner *spkiPinner) (*ProcessOptions, error) {
 	var (
 		filter  []*regexp.Regexp
 		exclude []*regexp.Regexp
@@ -59,12 +60,17 @@ func NewProcessOptions(options option.OutboundProcessOptions) (*ProcessOptions, 
 		filter:                 filter,
 		exclude:                exclude,
 		rename:                 rename,
+		pinner:                 pinner,
 	}, nil
 }
 
 func (o *ProcessOptions) Process(outbounds []boxOption.Outbound) []boxOption.Outbound {
 	newOutbounds := make([]boxOption.Outbound, 0, len(outbounds))
 	renameResult := make(map[string]string)
+	var (
+		spkiIndexes []int
+		spkiTargets []spkiTarget
+	)
 	for _, outbound := range outbounds {
 		var inProcess bool
 		if len(o.filter) == 0 && len(o.FilterType) == 0 && len(o.exclude) == 0 && len(o.ExcludeType) == 0 {
@@ -130,7 +136,22 @@ func (o *ProcessOptions) Process(outbounds []boxOption.Outbound) []boxOption.Out
 				outboundOptions.Multiplex = o.RewriteMultiplex
 			}
 		}
+		if o.PinSPKI {
+			if target, loaded := spkiTargetOf(outbound); loaded {
+				spkiIndexes = append(spkiIndexes, len(newOutbounds))
+				spkiTargets = append(spkiTargets, target)
+			}
+		}
 		newOutbounds = append(newOutbounds, outbound)
+	}
+	if len(spkiTargets) > 0 {
+		hashes := o.pinner.Pin(spkiTargets)
+		for i, index := range spkiIndexes {
+			hash := hashes[spkiTargets[i].key()]
+			if hash != nil {
+				newOutbounds[index] = pinSPKI(newOutbounds[index], hash)
+			}
+		}
 	}
 	if len(renameResult) > 0 {
 		for i, outbound := range newOutbounds {

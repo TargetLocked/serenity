@@ -71,6 +71,7 @@ type OutboundProcessOptions struct {
 	Rename           *badjson.TypedMap[string, string] `json:"rename,omitempty"`
 	RemoveEmoji      bool                              `json:"remove_emoji,omitempty"`
 	RewriteMultiplex *option.OutboundMultiplexOptions  `json:"rewrite_multiplex,omitempty"`
+	PinSPKI          bool                              `json:"pin_spki,omitempty"`
 }
 
 type Profile struct {

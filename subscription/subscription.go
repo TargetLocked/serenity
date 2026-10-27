@@ -11,6 +11,7 @@ import (
 	"github.com/sagernet/serenity/option"
 	"github.com/sagernet/serenity/subscription/parser"
 	boxOption "github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
 	F "github.com/sagernet/sing/common/format"
 	"github.com/sagernet/sing/common/logger"
@@ -21,6 +22,7 @@ type Manager struct {
 	cancel         context.CancelFunc
 	logger         logger.Logger
 	cacheFile      *cachefile.CacheFile
+	spkiPinner     *spkiPinner
 	subscriptions  []*Subscription
 	updateInterval time.Duration
 	updateTicker   *time.Ticker
@@ -40,9 +42,19 @@ func NewSubscriptionManager(ctx context.Context, logger logger.Logger, cacheFile
 	var (
 		subscriptions []*Subscription
 		interval      time.Duration
+		pinner        *spkiPinner
 	)
+	ctx, cancel := context.WithCancel(ctx)
+	if common.Any(rawSubscriptions, func(it option.Subscription) bool {
+		return common.Any(it.Process, func(process option.OutboundProcessOptions) bool {
+			return process.PinSPKI
+		})
+	}) {
+		pinner = newSPKIPinner(ctx, logger, cacheFile, 0)
+	}
 	for index, subscription := range rawSubscriptions {
 		if subscription.Name == "" {
+			cancel()
 			return nil, E.New("initialize subscription[", index, "]: missing name")
 		}
 		var processes []*ProcessOptions
@@ -50,8 +62,9 @@ func NewSubscriptionManager(ctx context.Context, logger logger.Logger, cacheFile
 			interval = time.Duration(subscription.UpdateInterval)
 		}
 		for processIndex, process := range subscription.Process {
-			processOptions, err := NewProcessOptions(process)
+			processOptions, err := NewProcessOptions(process, pinner)
 			if err != nil {
+				cancel()
 				return nil, E.Cause(err, "initialize subscription[", subscription.Name, "]: parse process[", processIndex, "]")
 			}
 			processes = append(processes, processOptions)
@@ -64,18 +77,24 @@ func NewSubscriptionManager(ctx context.Context, logger logger.Logger, cacheFile
 	if interval == 0 {
 		interval = option.DefaultSubscriptionUpdateInterval
 	}
-	ctx, cancel := context.WithCancel(ctx)
+	if pinner != nil {
+		pinner.updateInterval = interval
+	}
 	return &Manager{
 		ctx:            ctx,
 		cancel:         cancel,
 		logger:         logger,
 		cacheFile:      cacheFile,
+		spkiPinner:     pinner,
 		subscriptions:  subscriptions,
 		updateInterval: interval,
 	}, nil
 }
 
 func (m *Manager) Start() error {
+	if m.spkiPinner != nil {
+		m.spkiPinner.Start()
+	}
 	for _, subscription := range m.subscriptions {
 		savedSubscription := m.cacheFile.LoadSubscription(m.ctx, subscription.Name)
 		if savedSubscription != nil {
@@ -168,6 +187,10 @@ func (m *Manager) update(subscription *Subscription) error {
 	switch response.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotModified:
+		if subscription.pinsSPKI() {
+			// probe the pins that expired since the last update
+			m.processSubscription(subscription, false)
+		}
 		subscription.LastUpdated = time.Now()
 		err = m.cacheFile.StoreSubscription(m.ctx, subscription.Name, &cachefile.Subscription{
 			Content:     subscription.rawServers,
@@ -210,4 +233,10 @@ func (m *Manager) update(subscription *Subscription) error {
 	}
 	m.logger.Info("updated subscription ", subscription.Name, ": ", len(subscription.rawServers), " servers")
 	return nil
+}
+
+func (s *Subscription) pinsSPKI() bool {
+	return common.Any(s.processes, func(it *ProcessOptions) bool {
+		return it.PinSPKI
+	})
 }
