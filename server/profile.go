@@ -127,6 +127,9 @@ func (m *ProfileManager) DefaultProfile() *Profile {
 }
 
 func (p *Profile) Render(metadata metadata.Metadata) (*boxOption.Options, error) {
+	if metadata.Version != nil && metadata.Version.LessThan(semver.ParseVersion("1.12.0-alpha.1")) {
+		return nil, E.New("render profile[", p.Name, "]: sing-box versions older than 1.12.0 are not supported")
+	}
 	selectedTemplate, loaded := p.templateForPlatform[metadata.Platform]
 	if !loaded {
 		for regex, it := range p.templateForUserAgent {
@@ -156,16 +159,11 @@ func (p *Profile) Render(metadata metadata.Metadata) (*boxOption.Options, error)
 		subscriptions = append(subscriptions, subscription)
 	}
 	ctx := p.manager.ctx
-	if metadata.Version == nil || metadata.Version.LessThan(semver.ParseVersion("1.12.0-alpha.1")) {
-		ctx = boxOption.ContextWithDontUpgrade(ctx)
-	}
 	options, err := selectedTemplate.Render(ctx, metadata, p.Name, outbounds, subscriptions)
 	if err != nil {
 		return nil, err
 	}
-	if metadata.Version != nil && metadata.Version.GreaterThanOrEqual(semver.ParseVersion("1.12.0-alpha.1")) {
-		options.Endpoints = endpoints
-	}
+	options.Endpoints = endpoints
 	options, err = badjson.Omitempty(ctx, options)
 	if err != nil {
 		return nil, E.Cause(err, "omitempty")

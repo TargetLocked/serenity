@@ -11,81 +11,44 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestFilter1100(t *testing.T) {
+func TestFilter1140(t *testing.T) {
 	t.Parallel()
-	options := &option.Options{
-		DNS: &option.DNSOptions{
-			RawDNSOptions: option.RawDNSOptions{
-				Rules: []option.DNSRule{
-					{
-						Type: C.RuleTypeDefault,
-						DefaultOptions: option.DefaultDNSRule{
-							RawDefaultDNSRule: option.RawDefaultDNSRule{
-								RuleSet: []string{"test"},
-							},
-							DNSRuleAction: option.DNSRuleAction{
-								Action: C.RuleActionTypeRoute,
-								RouteOptions: option.DNSRouteActionOptions{
-									Server: "test",
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		Route: &option.RouteOptions{
-			Rules: []option.Rule{
-				{
-					Type: C.RuleTypeDefault,
-					DefaultOptions: option.DefaultRule{
-						RawDefaultRule: option.RawDefaultRule{
-							Domain: []string{"example.com"},
-						},
-						RuleAction: option.RuleAction{
-							Action: C.RuleActionTypeRoute,
-							RouteOptions: option.RouteActionOptions{
-								Outbound: "test",
-							},
-						},
-					},
-				},
-			},
-			RuleSet: []option.RuleSet{
-				{
-					Type: C.RuleSetTypeInline,
-					Tag:  "test",
-					InlineOptions: option.PlainRuleSet{
-						Rules: []option.HeadlessRule{
-							{
-								Type: C.RuleTypeDefault,
-								DefaultOptions: option.DefaultHeadlessRule{
-									Domain: []string{"example.com"},
-								},
-							},
-						},
-					},
+	subRules := []option.DNSRule{
+		{
+			Type: C.RuleTypeDefault,
+			DefaultOptions: option.DefaultDNSRule{
+				RawDefaultDNSRule: option.RawDefaultDNSRule{
+					RuleSet:       []string{"geoip-cn"},
+					MatchResponse: &option.DNSRuleMatchResponse{Enabled: true},
 				},
 			},
 		},
 	}
-	err := filter1100(metadata.Metadata{Version: &semver.Version{Major: 1, Minor: 9, Patch: 3}}, options)
-	require.NoError(t, err)
-	require.Equal(t, options, &option.Options{
+	options := &option.Options{
 		DNS: &option.DNSOptions{
 			RawDNSOptions: option.RawDNSOptions{
+				Servers: []option.DNSServerOptions{
+					{Type: C.DNSTypeFakeIP, Tag: "remote", Options: &option.FakeIPDNSServerOptions{}},
+				},
 				Rules: []option.DNSRule{
 					{
 						Type: C.RuleTypeDefault,
 						DefaultOptions: option.DefaultDNSRule{
-							RawDefaultDNSRule: option.RawDefaultDNSRule{
-								Domain: []string{"example.com"},
+							DNSRuleAction: option.DNSRuleAction{
+								Action:          C.RuleActionTypeEvaluate,
+								EvaluateOptions: option.DNSEvaluateActionOptions{Server: "local"},
+							},
+						},
+					},
+					{
+						Type: C.RuleTypeLogical,
+						LogicalOptions: option.LogicalDNSRule{
+							RawLogicalDNSRule: option.RawLogicalDNSRule{
+								Mode:  C.LogicalTypeAnd,
+								Rules: subRules,
 							},
 							DNSRuleAction: option.DNSRuleAction{
-								Action: C.RuleActionTypeRoute,
-								RouteOptions: option.DNSRouteActionOptions{
-									Server: "test",
-								},
+								Action: C.RuleActionTypeRespond,
 							},
 						},
 					},
@@ -93,22 +56,37 @@ func TestFilter1100(t *testing.T) {
 			},
 		},
 		Route: &option.RouteOptions{
-			Rules: []option.Rule{
+			RuleSet: []option.RuleSet{
 				{
-					Type: C.RuleTypeDefault,
-					DefaultOptions: option.DefaultRule{
-						RawDefaultRule: option.RawDefaultRule{
-							Domain: []string{"example.com"},
-						},
-						RuleAction: option.RuleAction{
-							Action: C.RuleActionTypeRoute,
-							RouteOptions: option.RouteActionOptions{
-								Outbound: "test",
-							},
+					Type: C.RuleSetTypeRemote,
+					Tag:  []string{"geoip-cn"},
+					RemoteOptions: option.RemoteRuleSet{
+						HTTPClient: &option.HTTPClientOptions{
+							DialerOptions: option.DialerOptions{Detour: "direct"},
 						},
 					},
 				},
 			},
 		},
-	})
+		Experimental: &option.ExperimentalOptions{
+			CacheFile: &option.CacheFileOptions{Enabled: true, StoreDNS: true},
+		},
+	}
+	version := semver.ParseVersion("1.13.0")
+	require.NoError(t, Filter(metadata.Metadata{Version: &version}, options))
+
+	require.Len(t, options.DNS.Rules, 1)
+	rule := options.DNS.Rules[0]
+	require.Equal(t, C.RuleActionTypeRoute, rule.LogicalOptions.Action)
+	require.Equal(t, "local", rule.LogicalOptions.RouteOptions.Server)
+	require.Nil(t, rule.LogicalOptions.Rules[0].DefaultOptions.MatchResponse)
+	require.True(t, subRules[0].DefaultOptions.MatchResponse.IsEnabled(), "template rules must not be modified")
+	//nolint:staticcheck
+	require.True(t, options.DNS.IndependentCache)
+	//nolint:staticcheck
+	require.Equal(t, "direct", options.Route.RuleSet[0].RemoteOptions.DownloadDetour)
+	require.Nil(t, options.Route.RuleSet[0].RemoteOptions.HTTPClient)
+	//nolint:staticcheck
+	require.True(t, options.Experimental.CacheFile.StoreRDRC)
+	require.False(t, options.Experimental.CacheFile.StoreDNS)
 }

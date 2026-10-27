@@ -5,27 +5,20 @@ import (
 	"net/netip"
 	"sync"
 
-	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
-	dns "github.com/sagernet/sing-dns"
-	"github.com/sagernet/sing/common"
-	N "github.com/sagernet/sing/common/network"
 	"github.com/sagernet/sing/common/task"
+
+	mDNS "github.com/miekg/dns"
 )
+
+const dnsServer = "1.1.1.1:853"
+
+var dnsClientSubnet = netip.MustParsePrefix("114.114.114.114/24")
 
 func Deduplication(ctx context.Context, servers []option.Outbound) []option.Outbound {
 	resolveCtx := &resolveContext{
-		ctx: ctx,
-		dnsClient: dns.NewClient(dns.ClientOptions{
-			DisableExpire: true,
-			Logger:        log.NewNOPFactory().Logger(),
-		}),
-		dnsTransport: common.Must1(dns.NewTLSTransport(dns.TransportOptions{
-			Context:      ctx,
-			Dialer:       N.SystemDialer,
-			Address:      "tls://1.1.1.1",
-			ClientSubnet: netip.MustParsePrefix("114.114.114.114/24"),
-		})),
+		ctx:       ctx,
+		dnsClient: &mDNS.Client{Net: "tcp-tls"},
 	}
 
 	uniqueServers := make([]netip.AddrPort, len(servers))
@@ -64,9 +57,8 @@ func Deduplication(ctx context.Context, servers []option.Outbound) []option.Outb
 }
 
 type resolveContext struct {
-	ctx          context.Context
-	dnsClient    *dns.Client
-	dnsTransport dns.Transport
+	ctx       context.Context
+	dnsClient *mDNS.Client
 }
 
 func resolveDestination(ctx *resolveContext, server option.Outbound) netip.AddrPort {
@@ -79,12 +71,42 @@ func resolveDestination(ctx *resolveContext, server option.Outbound) netip.AddrP
 		return serverOptions.AddrPort()
 	}
 	if serverOptions.IsFqdn() {
-		addresses, lookupErr := ctx.dnsClient.Lookup(ctx.ctx, ctx.dnsTransport, serverOptions.Fqdn, dns.QueryOptions{
-			Strategy: dns.DomainStrategyPreferIPv4,
-		})
-		if lookupErr == nil && len(addresses) > 0 {
-			return netip.AddrPortFrom(addresses[0], serverOptions.Port)
+		address := lookup(ctx, serverOptions.Fqdn)
+		if address.IsValid() {
+			return netip.AddrPortFrom(address, serverOptions.Port)
 		}
 	}
 	return netip.AddrPort{}
+}
+
+func lookup(ctx *resolveContext, domain string) netip.Addr {
+	for _, queryType := range []uint16{mDNS.TypeA, mDNS.TypeAAAA} {
+		message := new(mDNS.Msg)
+		message.SetQuestion(mDNS.Fqdn(domain), queryType)
+		message.SetEdns0(mDNS.DefaultMsgSize, false)
+		edns0 := message.IsEdns0()
+		edns0.Option = append(edns0.Option, &mDNS.EDNS0_SUBNET{
+			Code:          mDNS.EDNS0SUBNET,
+			Family:        1,
+			SourceNetmask: uint8(dnsClientSubnet.Bits()),
+			Address:       dnsClientSubnet.Addr().AsSlice(),
+		})
+		response, _, err := ctx.dnsClient.ExchangeContext(ctx.ctx, message, dnsServer)
+		if err != nil || response.Rcode != mDNS.RcodeSuccess {
+			continue
+		}
+		for _, answer := range response.Answer {
+			var ip []byte
+			switch record := answer.(type) {
+			case *mDNS.A:
+				ip = record.A
+			case *mDNS.AAAA:
+				ip = record.AAAA
+			}
+			if address, loaded := netip.AddrFromSlice(ip); loaded {
+				return address.Unmap()
+			}
+		}
+	}
+	return netip.Addr{}
 }

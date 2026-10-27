@@ -1,3 +1,5 @@
+Templates render configurations for sing-box 1.12.0 and later. Clients reporting an older version get an error.
+
 ### Structure
 
 ```json
@@ -12,14 +14,13 @@
   "domain_strategy_local": "",
   "disable_traffic_bypass": false,
   "disable_sniff": false,
-  "disable_rule_action": false,
   "remote_resolve": false,
   
   // DNS
 
   "disable_dns": false,
-  "dns": "",
-  "dns_local": "",
+  "dns": {},
+  "dns_local": {},
   "dns_servers": [],
   "enable_fakeip": false,
   "pre_dns_rules": [],
@@ -116,23 +117,21 @@ Note that if want `prefer_*` to take effect on transparent proxy requests, set `
 
 Local sing-box domain strategy.
 
-`prefer_ipv4` is used by default.
+Only used to detect IPv4-only setups: IPv6 is disabled when both `domain_strategy` and `domain_strategy_local` are `ipv4_only`.
 
 #### disable_sniff
 
 Don't generate protocol sniffing options.
 
-#### disable_rule_action
+#### remote_resolve
 
-Don't generate rule action options.
+Don't generate the `resolve` route rule action, so domain destinations are not resolved locally before routing and the outbound resolves them.
+
+IP rules such as the default `geoip-cn` rule then only match connections to IP addresses.
 
 #### disable_traffic_bypass
 
 Disable traffic bypass for Chinese DNS queries and connections.
-
-#### remote_resolve
-
-Don't generate `doamin_strategy` options for inbounds.
 
 #### disable_dns
 
@@ -140,15 +139,19 @@ Don't generate default DNS servers. `dns_servers` must include servers with tag 
 
 #### dns
 
-Default DNS server. Address will be resolved by `dns_local`, note that plain domain name without `udp://` prefix is unsupported.
+Default [DNS Server](https://sing-box.sagernet.org/configuration/dns/server/). `tag` is overwritten with `default`.
 
-`tls://8.8.8.8` is used by default.
+If `detour` is empty, the default outbound is used. If the server address is a domain and `domain_resolver` is empty, it will be resolved by `dns_local`.
+
+`{"type": "tls", "server": "8.8.8.8"}` is used by default.
 
 #### dns_local
 
-DNS server used for China DNS requests. Address will be resolved by `local`, note that plain domain name without `udp://` prefix is unsupported.
+[DNS Server](https://sing-box.sagernet.org/configuration/dns/server/) used for China DNS requests. `tag` is overwritten with `local`.
 
-`https://223.5.5.5/dns-query` is used by default.
+If the server address is a domain and `domain_resolver` is empty, it will be resolved by the system DNS (a `local_setup` server is added).
+
+`{"type": "https", "server": "223.5.5.5"}` is used by default.
 
 #### dns_servers
 

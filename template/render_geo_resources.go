@@ -30,29 +30,29 @@ func (t *Template) renderGeoResources(metadata M.Metadata, options *boxOption.Op
 		options.Route.RuleSet = []boxOption.RuleSet{
 			{
 				Type:   C.RuleSetTypeRemote,
-				Tag:    "geoip-cn",
+				Tag:    []string{"geoip-cn"},
 				Format: C.RuleSetFormatBinary,
 				RemoteOptions: boxOption.RemoteRuleSet{
-					URL:            downloadURL + "SagerNet/sing-geoip" + branchSplit + "rule-set/geoip-cn.srs",
-					DownloadDetour: downloadDetour,
+					URL:        downloadURL + "SagerNet/sing-geoip" + branchSplit + "rule-set/geoip-cn.srs",
+					HTTPClient: t.ruleSetHTTPClient(downloadDetour),
 				},
 			},
 			{
 				Type:   C.RuleSetTypeRemote,
-				Tag:    "geosite-geolocation-cn",
+				Tag:    []string{"geosite-geolocation-cn"},
 				Format: C.RuleSetFormatBinary,
 				RemoteOptions: boxOption.RemoteRuleSet{
-					URL:            downloadURL + "SagerNet/sing-geosite" + branchSplit + "rule-set/geosite-geolocation-cn.srs",
-					DownloadDetour: downloadDetour,
+					URL:        downloadURL + "SagerNet/sing-geosite" + branchSplit + "rule-set/geosite-geolocation-cn.srs",
+					HTTPClient: t.ruleSetHTTPClient(downloadDetour),
 				},
 			},
 			{
 				Type:   C.RuleSetTypeRemote,
-				Tag:    "geosite-geolocation-!cn",
+				Tag:    []string{"geosite-geolocation-!cn"},
 				Format: C.RuleSetFormatBinary,
 				RemoteOptions: boxOption.RemoteRuleSet{
-					URL:            downloadURL + "SagerNet/sing-geosite" + branchSplit + "rule-set/geosite-geolocation-!cn.srs",
-					DownloadDetour: downloadDetour,
+					URL:        downloadURL + "SagerNet/sing-geosite" + branchSplit + "rule-set/geosite-geolocation-!cn.srs",
+					HTTPClient: t.ruleSetHTTPClient(downloadDetour),
 				},
 			},
 		}
@@ -85,7 +85,7 @@ func (t *Template) renderRuleSet(ruleSets []option.RuleSet) []boxOption.RuleSet 
 			for _, code := range ruleSet.GitHubOptions.RuleSet {
 				result = append(result, boxOption.RuleSet{
 					Type:   C.RuleSetTypeRemote,
-					Tag:    ruleSet.GitHubOptions.Prefix + code,
+					Tag:    []string{ruleSet.GitHubOptions.Prefix + code},
 					Format: C.RuleSetFormatBinary,
 					RemoteOptions: boxOption.RemoteRuleSet{
 						URL: downloadURL +
@@ -93,7 +93,7 @@ func (t *Template) renderRuleSet(ruleSets []option.RuleSet) []boxOption.RuleSet 
 							branchSplit +
 							ruleSet.GitHubOptions.Path +
 							code + ".srs",
-						DownloadDetour: downloadDetour,
+						HTTPClient: t.ruleSetHTTPClient(downloadDetour),
 					},
 				})
 			}
@@ -102,4 +102,18 @@ func (t *Template) renderRuleSet(ruleSets []option.RuleSet) []boxOption.RuleSet 
 		}
 	}
 	return result
+}
+
+func (t *Template) ruleSetHTTPClient(downloadDetour string) *boxOption.HTTPClientOptions {
+	if downloadDetour == "" {
+		downloadDetour = t.DefaultTag
+		if downloadDetour == "" {
+			downloadDetour = DefaultDefaultTag
+		}
+	}
+	return &boxOption.HTTPClientOptions{
+		DialerOptions: boxOption.DialerOptions{
+			Detour: downloadDetour,
+		},
+	}
 }

@@ -18,8 +18,6 @@ const (
 	DNSLocalTag       = "local"
 	DNSLocalSetupTag  = "local_setup"
 	DNSFakeIPTag      = "remote"
-	DefaultDNS        = "tls://8.8.8.8"
-	DefaultDNSLocal   = "https://223.5.5.5/dns-query"
 	DefaultDefaultTag = "default"
 	DefaultDirectTag  = "direct"
 	DefaultBlockTag   = "block"

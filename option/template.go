@@ -4,8 +4,8 @@ import (
 	"context"
 
 	C "github.com/sagernet/serenity/constant"
+	boxConstant "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
-	dns "github.com/sagernet/sing-dns"
 	"github.com/sagernet/sing/common/byteformats"
 	E "github.com/sagernet/sing/common/exceptions"
 	"github.com/sagernet/sing/common/json"
@@ -25,13 +25,12 @@ type _Template struct {
 	DomainStrategyLocal  option.DomainStrategy `json:"domain_strategy_local,omitempty"`
 	DisableTrafficBypass bool                  `json:"disable_traffic_bypass,omitempty"`
 	DisableSniff         bool                  `json:"disable_sniff,omitempty"`
-	DisableRuleAction    bool                  `json:"disable_rule_action,omitempty"`
 	RemoteResolve        bool                  `json:"remote_resolve,omitempty"`
 
 	// DNS
 	DNSServers     []option.DNSServerOptions      `json:"dns_servers,omitempty"`
-	DNS            string                         `json:"dns,omitempty"`
-	DNSLocal       string                         `json:"dns_local,omitempty"`
+	DNS            *option.DNSServerOptions       `json:"dns,omitempty"`
+	DNSLocal       *option.DNSServerOptions       `json:"dns_local,omitempty"`
 	EnableFakeIP   bool                           `json:"enable_fakeip,omitempty"`
 	DisableDNSLeak bool                           `json:"disable_dns_leak,omitempty"`
 	PreDNSRules    []option.DNSRule               `json:"pre_dns_rules,omitempty"`
@@ -134,7 +133,7 @@ type GitHubRuleSetOptions struct {
 }
 
 func (t Template) DisableIPv6() bool {
-	return t.DomainStrategy == option.DomainStrategy(dns.DomainStrategyUseIPv4) && t.DomainStrategyLocal == option.DomainStrategy(dns.DomainStrategyUseIPv4)
+	return t.DomainStrategy == option.DomainStrategy(boxConstant.DomainStrategyIPv4Only) && t.DomainStrategyLocal == option.DomainStrategy(boxConstant.DomainStrategyIPv4Only)
 }
 
 type ExtraGroup struct {
