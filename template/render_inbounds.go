@@ -73,7 +73,7 @@ func (t *Template) renderInbounds(metadata M.Metadata, options *option.Options) 
 				Listen:     common.Ptr(badoption.Addr(netip.AddrFrom4([4]byte{127, 0, 0, 1}))),
 				ListenPort: DefaultMixedPort,
 			},
-			SetSystemProxy: metadata.Platform == M.PlatformUnknown && disableTun && !t.DisableSystemProxy,
+			SetSystemProxy: disableTun && !t.DisableSystemProxy,
 		}
 		mixedInbound := option.Inbound{
 			Type:    C.TypeMixed,
