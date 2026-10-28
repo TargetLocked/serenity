@@ -41,7 +41,7 @@ var commandExport = &cobra.Command{
 
 func init() {
 	mainCommand.AddCommand(commandExport)
-	commandExport.Flags().StringVarP(&commandExportFlagPlatform, "platform", "p", "", "platform: ios, macos, tvos, android (empty by default)")
+	commandExport.Flags().StringVarP(&commandExportFlagPlatform, "platform", "p", "", "platform: ios, macos, tvos, android, windows (empty by default)")
 	commandExport.Flags().StringVarP(&commandExportFlagVersion, "version", "v", "", "sing-box version (latest by default)")
 }
 

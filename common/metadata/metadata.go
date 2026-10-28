@@ -15,6 +15,7 @@ const (
 	PlatformiOS       Platform = "ios"
 	PlatformMacOS     Platform = "macos"
 	PlatformAppleTVOS Platform = "tvos"
+	PlatformWindows   Platform = "windows"
 )
 
 func ParsePlatform(name string) (Platform, error) {
@@ -27,6 +28,8 @@ func ParsePlatform(name string) (Platform, error) {
 		return PlatformMacOS, nil
 	case "tvos":
 		return PlatformAppleTVOS, nil
+	case "windows":
+		return PlatformWindows, nil
 	default:
 		return PlatformUnknown, E.New("unknown platform: ", name)
 	}
@@ -75,6 +78,8 @@ func Detect(userAgent string) Metadata {
 		metadata.Platform = PlatformMacOS
 	} else if strings.HasPrefix(userAgent, "SFT") {
 		metadata.Platform = PlatformAppleTVOS
+	} else if strings.HasPrefix(userAgent, "SFW") {
+		metadata.Platform = PlatformWindows
 	}
 	var versionName string
 	if strings.Contains(userAgent, "sing-box ") {

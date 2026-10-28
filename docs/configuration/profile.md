@@ -29,7 +29,7 @@ A empty template is used by default.
 
 Custom template for different graphical client.
 
-The key is one of `android`, `ios`, `macos`, `tvos`.
+The key is one of `android`, `ios`, `macos`, `tvos`, `windows`.
 
 The Value is the template name.
 

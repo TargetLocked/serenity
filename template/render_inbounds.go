@@ -37,7 +37,7 @@ func (t *Template) renderInbounds(metadata M.Metadata, options *option.Options) 
 				tunOptions.RouteExcludeAddressSet = []string{"geoip-cn"}
 			}
 		}
-		if metadata.Platform == M.PlatformUnknown {
+		if metadata.Platform == M.PlatformUnknown || metadata.Platform == M.PlatformWindows {
 			tunOptions.StrictRoute = true
 		}
 		if !t.DisableSystemProxy && metadata.Platform != M.PlatformUnknown {
