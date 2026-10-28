@@ -10,8 +10,15 @@ import (
 	"github.com/sagernet/sing/common/json"
 )
 
+// boxSubscription decodes only the outbounds, so the other sections of a
+// sing-box config, such as a legacy DNS server format the current sing-box
+// rejects, don't fail the subscription.
+type boxSubscription struct {
+	Outbounds []option.Outbound `json:"outbounds"`
+}
+
 func ParseBoxSubscription(ctx context.Context, content string) ([]option.Outbound, error) {
-	options, err := json.UnmarshalExtendedContext[option.Options](ctx, []byte(content))
+	options, err := json.UnmarshalExtendedContext[boxSubscription](ctx, []byte(content))
 	if err != nil {
 		return nil, err
 	}
