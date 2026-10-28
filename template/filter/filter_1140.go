@@ -35,9 +35,15 @@ func filter1140(metadata metadata.Metadata, options *option.Options) error {
 	if options.Route != nil {
 		for i := range options.Route.RuleSet {
 			remoteOptions := &options.Route.RuleSet[i].RemoteOptions
-			if remoteOptions.HTTPClient != nil && remoteOptions.HTTPClient.Tag == "" {
+			if remoteOptions.HTTPClient != nil {
+				// string: use client name
+				detour := remoteOptions.HTTPClient.Tag
+				if detour == "" {
+					// object: use embedded detour
+					detour = remoteOptions.HTTPClient.Detour
+				}
 				//nolint:staticcheck
-				remoteOptions.DownloadDetour = remoteOptions.HTTPClient.Detour
+				remoteOptions.DownloadDetour = detour
 				remoteOptions.HTTPClient = nil
 			}
 		}

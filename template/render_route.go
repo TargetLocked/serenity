@@ -10,8 +10,7 @@ import (
 func (t *Template) renderRoute(metadata M.Metadata, options *option.Options) error {
 	if options.Route == nil {
 		options.Route = &option.RouteOptions{
-			Rules:   t.StartRules,
-			RuleSet: t.renderRuleSet(t.CustomRuleSet),
+			Rules: t.StartRules,
 		}
 	}
 	if !t.DisableTrafficBypass {
