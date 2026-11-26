@@ -62,16 +62,17 @@ type Subscription struct {
 }
 
 type OutboundProcessOptions struct {
-	Filter           badoption.Listable[string]        `json:"filter,omitempty"`
-	Exclude          badoption.Listable[string]        `json:"exclude,omitempty"`
-	FilterType       badoption.Listable[string]        `json:"filter_type,omitempty"`
-	ExcludeType      badoption.Listable[string]        `json:"exclude_type,omitempty"`
-	Invert           bool                              `json:"invert,omitempty"`
-	Remove           bool                              `json:"remove,omitempty"`
-	Rename           *badjson.TypedMap[string, string] `json:"rename,omitempty"`
-	RemoveEmoji      bool                              `json:"remove_emoji,omitempty"`
-	RewriteMultiplex *option.OutboundMultiplexOptions  `json:"rewrite_multiplex,omitempty"`
-	PinSPKI          bool                              `json:"pin_spki,omitempty"`
+	Filter                badoption.Listable[string]        `json:"filter,omitempty"`
+	Exclude               badoption.Listable[string]        `json:"exclude,omitempty"`
+	FilterType            badoption.Listable[string]        `json:"filter_type,omitempty"`
+	ExcludeType           badoption.Listable[string]        `json:"exclude_type,omitempty"`
+	Invert                bool                              `json:"invert,omitempty"`
+	Remove                bool                              `json:"remove,omitempty"`
+	Rename                *badjson.TypedMap[string, string] `json:"rename,omitempty"`
+	RemoveEmoji           bool                              `json:"remove_emoji,omitempty"`
+	RewriteMultiplex      *option.OutboundMultiplexOptions  `json:"rewrite_multiplex,omitempty"`
+	RewriteDomainResolver *option.DomainResolveOptions      `json:"rewrite_domain_resolver,omitempty"`
+	PinSPKI               bool                              `json:"pin_spki,omitempty"`
 }
 
 type Profile struct {

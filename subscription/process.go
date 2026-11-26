@@ -136,6 +136,13 @@ func (o *ProcessOptions) Process(outbounds []boxOption.Outbound) []boxOption.Out
 				outboundOptions.Multiplex = o.RewriteMultiplex
 			}
 		}
+		if o.RewriteDomainResolver != nil {
+			if dialerOptionsWrapper, containsDialerOptions := outbound.Options.(boxOption.DialerOptionsWrapper); containsDialerOptions {
+				dialerOptions := dialerOptionsWrapper.TakeDialerOptions()
+				dialerOptions.DomainResolver = o.RewriteDomainResolver
+				dialerOptionsWrapper.ReplaceDialerOptions(dialerOptions)
+			}
+		}
 		if o.PinSPKI {
 			if target, loaded := spkiTargetOf(outbound); loaded {
 				spkiIndexes = append(spkiIndexes, len(newOutbounds))

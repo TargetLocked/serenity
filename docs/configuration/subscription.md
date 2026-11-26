@@ -16,6 +16,7 @@
       "rename": {},
       "remove_emoji": false,
       "rewrite_multiplex": {},
+      "rewrite_domain_resolver": {},
       "pin_spki": false
     }
   ],
@@ -92,6 +93,12 @@ Remove emojis in outbound tags.
 #### process.rewrite_multiplex
 
 Rewrite [Multiplex](https://sing-box.sagernet.org/configuration/shared/multiplex) options.
+
+#### process.rewrite_domain_resolver
+
+Rewrite [`domain_resolver`](https://sing-box.sagernet.org/configuration/shared/dial/#domain_resolver) options.
+
+The whole object is replaced, not merged. Applies to every outbound with dial fields.
 
 #### process.pin_spki
 
