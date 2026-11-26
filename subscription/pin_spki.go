@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"math/rand/v2"
 	"net"
+	"net/http"
 	"strconv"
 	"sync"
 	"time"
@@ -19,6 +20,7 @@ import (
 	boxOption "github.com/sagernet/sing-box/option"
 	E "github.com/sagernet/sing/common/exceptions"
 	"github.com/sagernet/sing/common/logger"
+	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 
 	"github.com/metacubex/quic-go"
@@ -152,17 +154,18 @@ func pinSPKI(outbound boxOption.Outbound, hash []byte) boxOption.Outbound {
 	return outbound
 }
 
-func probeSPKI(ctx context.Context, target spkiTarget) ([]byte, error) {
+func probeSPKI(ctx context.Context, proxy spkiProxyFunc, target spkiTarget) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, spkiProbeTimeout)
 	defer cancel()
-	var (
-		certificates []*x509.Certificate
-		err          error
-	)
+	dialer, err := spkiDialer(proxy, target)
+	if err != nil {
+		return nil, err
+	}
+	var certificates []*x509.Certificate
 	if target.network == N.NetworkUDP {
-		certificates, err = probeQUICCertificates(ctx, target)
+		certificates, err = probeQUICCertificates(ctx, dialer, target)
 	} else {
-		certificates, err = probeTLSCertificates(ctx, target)
+		certificates, err = probeTLSCertificates(ctx, dialer, target)
 	}
 	if err != nil {
 		return nil, err
@@ -173,9 +176,12 @@ func probeSPKI(ctx context.Context, target spkiTarget) ([]byte, error) {
 	return SPKISHA256(certificates[0])
 }
 
-func probeTLSCertificates(ctx context.Context, target spkiTarget) ([]*x509.Certificate, error) {
-	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, N.NetworkTCP, target.address)
+// probeTLSCertificates reads the target's certificates through the dialer, or directly if it is nil.
+func probeTLSCertificates(ctx context.Context, dialer N.Dialer, target spkiTarget) ([]*x509.Certificate, error) {
+	if dialer == nil {
+		dialer = N.SystemDialer
+	}
+	conn, err := dialer.DialContext(ctx, N.NetworkTCP, M.ParseSocksaddr(target.address))
 	if err != nil {
 		return nil, err
 	}
@@ -193,13 +199,31 @@ func probeTLSCertificates(ctx context.Context, target spkiTarget) ([]*x509.Certi
 	return tlsConn.ConnectionState().PeerCertificates, nil
 }
 
-func probeQUICCertificates(ctx context.Context, target spkiTarget) ([]*x509.Certificate, error) {
-	conn, err := quic.DialAddr(ctx, target.address, &mTLS.Config{
+// probeQUICCertificates reads the target's certificates through the dialer, or directly if it is nil.
+func probeQUICCertificates(ctx context.Context, dialer N.Dialer, target spkiTarget) ([]*x509.Certificate, error) {
+	tlsConfig := &mTLS.Config{
 		ServerName: target.serverName,
 		NextProtos: target.alpn,
 		// the probe reads the certificate to pin, it does not trust it
 		InsecureSkipVerify: true, //nolint:gosec
-	}, nil)
+	}
+	var (
+		conn *quic.Conn
+		err  error
+	)
+	if dialer == nil {
+		conn, err = quic.DialAddr(ctx, target.address, tlsConfig, nil)
+	} else {
+		destination := M.ParseSocksaddr(target.address)
+		var packetConn net.PacketConn
+		packetConn, err = dialer.ListenPacket(ctx, destination)
+		if err != nil {
+			return nil, err
+		}
+		// quic.Dial leaves closing the packet conn to the caller
+		defer packetConn.Close()
+		conn, err = quic.Dial(ctx, &boundPacketConn{packetConn, destination}, destination, tlsConfig, nil)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -222,6 +246,7 @@ type spkiPinner struct {
 	cacheFile      *cachefile.CacheFile
 	updateInterval time.Duration
 	limiter        *rate.Limiter
+	proxy          spkiProxyFunc
 	waitTimeout    time.Duration
 	access         sync.Mutex
 	entries        map[string]*spkiEntry
@@ -236,6 +261,7 @@ func newSPKIPinner(ctx context.Context, logger logger.Logger, cacheFile *cachefi
 		cacheFile:      cacheFile,
 		updateInterval: updateInterval,
 		limiter:        rate.NewLimiter(spkiProbeRate, spkiProbeRate),
+		proxy:          http.ProxyFromEnvironment,
 		waitTimeout:    spkiWaitTimeout,
 		entries:        make(map[string]*spkiEntry),
 	}
@@ -342,7 +368,7 @@ func (p *spkiPinner) probe(target spkiTarget) {
 	err := p.limiter.Wait(p.ctx)
 	var hash []byte
 	if err == nil {
-		hash, err = probeSPKI(p.ctx, target)
+		hash, err = probeSPKI(p.ctx, p.proxy, target)
 	}
 	var (
 		key      = target.key()

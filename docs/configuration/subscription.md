@@ -105,6 +105,10 @@ The probe trusts whatever certificate the server presents, the same as
 Outbounds are skipped if they have no TLS server to probe, or already set `certificate`, `certificate_path` or
 `certificate_public_key_sha256`. Reality, ECH, port hopping without `server_port`, Hysteria obfuscation and the V2Ray QUIC transport are skipped too.
 
+Probes use the proxy that `HTTPS_PROXY` and `NO_PROXY` give for the server, as subscription downloads do.
+TLS probes go through an `http`, `https` or `socks5` proxy. QUIC probes go through a `socks5` proxy, which must
+support UDP ASSOCIATE, and connect directly otherwise.
+
 Probes run on subscription updates, and an update waits up to 10 seconds for them.
 Hashes are cached in the cache file and probed again on a random one of the next 3 updates.
 Servers still being probed keep their previous hash, which is used for up to 8 updates after it expires.
