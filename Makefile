@@ -8,7 +8,7 @@ MAIN_PARAMS = $(PARAMS)
 MAIN = ./cmd/serenity
 PREFIX ?= $(shell go env GOPATH)
 
-.PHONY: release docs upstream push upgrade-mod
+.PHONY: release docs upstream push upgrade-mod server
 
 build:
 	export GOTOOLCHAIN=local && \
@@ -81,3 +81,10 @@ upgrade-mod:
 
 push:
 	git push origin dance-crate
+
+SERVER_PARAMS = $(PARAMS) -o "./build/serenity-$$GOOS-$$GOARCH$$BUILDSUFFIX" -tags "$(TAGS),with_v2ray_api"
+
+server:
+	mkdir -p build/
+	export GOTOOLCHAIN=local GOOS=linux GOARCH=arm64 && \
+	go build $(SERVER_PARAMS) $(MAIN)
