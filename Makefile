@@ -8,7 +8,7 @@ MAIN_PARAMS = $(PARAMS)
 MAIN = ./cmd/serenity
 PREFIX ?= $(shell go env GOPATH)
 
-.PHONY: release docs upstream push upgrade-mod server
+.PHONY: build release docs upstream push upgrade-mod server
 
 build:
 	export GOTOOLCHAIN=local && \
