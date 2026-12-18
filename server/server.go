@@ -198,6 +198,11 @@ func (s *Server) StartHeadless() error {
 	return nil
 }
 
+// UpdateSubscriptions fetches every subscription now, without waiting for update_interval.
+func (s *Server) UpdateSubscriptions() {
+	s.subscription.UpdateNow()
+}
+
 func (s *Server) Close() error {
 	return common.Close(
 		s.logFactory,

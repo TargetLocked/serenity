@@ -37,11 +37,34 @@ func TestUpdateAllInterval(t *testing.T) {
 
 	// a fresh cache at startup is not updated
 	subscription.LastUpdated = time.Now().Add(-time.Minute)
-	manager.updateAll()
+	manager.updateAll(false)
 	require.Equal(t, 0, requests)
 
 	// the update took a while, so the next tick comes slightly less than an interval after it finished
 	subscription.LastUpdated = time.Now().Add(-time.Hour + 10*time.Second)
-	manager.updateAll()
+	manager.updateAll(false)
+	require.Equal(t, 1, requests)
+}
+
+func TestUpdateAllForce(t *testing.T) {
+	var requests int
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requests++
+		writer.Write([]byte(`{"outbounds":[{"type":"direct","tag":"direct"}]}`))
+	}))
+	defer server.Close()
+	cacheFile := cachefile.New(filepath.Join(t.TempDir(), "cache.db"))
+	require.NoError(t, cacheFile.Start())
+	defer cacheFile.Close()
+	manager, err := NewSubscriptionManager(context.Background(), logger.NOP(), cacheFile, []option.Subscription{{
+		Name:           "s",
+		URL:            server.URL,
+		UpdateInterval: badoption.Duration(time.Hour),
+	}})
+	require.NoError(t, err)
+	defer manager.Close()
+
+	manager.subscriptions[0].LastUpdated = time.Now()
+	manager.updateAll(true)
 	require.Equal(t, 1, requests)
 }

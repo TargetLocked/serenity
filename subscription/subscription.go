@@ -26,6 +26,7 @@ type Manager struct {
 	subscriptions  []*Subscription
 	updateInterval time.Duration
 	updateTicker   *time.Ticker
+	forceUpdate    chan struct{}
 	httpClient     http.Client
 }
 
@@ -88,6 +89,7 @@ func NewSubscriptionManager(ctx context.Context, logger logger.Logger, cacheFile
 		spkiPinner:     pinner,
 		subscriptions:  subscriptions,
 		updateInterval: interval,
+		forceUpdate:    make(chan struct{}, 1),
 	}, nil
 }
 
@@ -123,7 +125,7 @@ func (m *Manager) processSubscription(s *Subscription, onUpdate bool) {
 }
 
 func (m *Manager) PostStart(headless bool) error {
-	m.updateAll()
+	m.updateAll(false)
 	if !headless {
 		m.updateTicker = time.NewTicker(m.updateInterval)
 		go m.loopUpdate()
@@ -144,22 +146,34 @@ func (m *Manager) Subscriptions() []*Subscription {
 	return m.subscriptions
 }
 
+// UpdateNow makes the update loop fetch every subscription, however recently it was updated.
+// A request made while one is pending is merged into it.
+func (m *Manager) UpdateNow() {
+	select {
+	case m.forceUpdate <- struct{}{}:
+	default:
+	}
+}
+
 func (m *Manager) loopUpdate() {
 	for {
 		select {
 		case <-m.updateTicker.C:
-			m.updateAll()
+			m.updateAll(false)
+		case <-m.forceUpdate:
+			m.logger.Info("forced update of all subscriptions")
+			m.updateAll(true)
 		case <-m.ctx.Done():
 			return
 		}
 	}
 }
 
-func (m *Manager) updateAll() {
+func (m *Manager) updateAll(force bool) {
 	for _, subscription := range m.subscriptions {
 		// ticks come an interval apart but LastUpdated is set when an update finishes,
 		// so the next tick finds slightly less than an interval since then
-		if time.Since(subscription.LastUpdated) < m.updateInterval/2 {
+		if !force && time.Since(subscription.LastUpdated) < m.updateInterval/2 {
 			continue
 		}
 		err := m.update(subscription)

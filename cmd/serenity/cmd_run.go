@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	runtimeDebug "runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -166,7 +167,7 @@ func create() (*server.Server, context.CancelFunc, error) {
 
 func run() error {
 	osSignals := make(chan os.Signal, 1)
-	signal.Notify(osSignals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	signal.Notify(osSignals, append([]os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP}, updateSignals...)...)
 	defer signal.Stop(osSignals)
 	for {
 		instance, cancel, err := create()
@@ -176,6 +177,10 @@ func run() error {
 		runtimeDebug.FreeOSMemory()
 		for {
 			osSignal := <-osSignals
+			if slices.Contains(updateSignals, osSignal) {
+				instance.UpdateSubscriptions()
+				continue
+			}
 			if osSignal == syscall.SIGHUP {
 				err = check()
 				if err != nil {

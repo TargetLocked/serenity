@@ -133,6 +133,9 @@ Subscription update interval.
 
 `1h` is used by default.
 
+To update all subscriptions now, send `SIGUSR1` to the running server
+(`systemctl kill -s USR1 --kill-whom=main serenity` for the systemd service). Not available on Windows.
+
 #### generate_selector
 
 Generate a global `Selector` outbound for the subscription.
