@@ -79,7 +79,9 @@ upgrade-mod:
 	sed -Ei 's=(targetlocked/sing-box).*$$=\1 $(shell make -sC ../sing-box modver)=i' ./go.mod
 	go mod tidy
 
+# sign the unpushed commits, which may have been made unsigned, then push them
 push:
+	git rebase --force-rebase --gpg-sign origin/dance-crate
 	git push origin dance-crate
 
 SERVER_PARAMS = $(PARAMS) -o "./build/serenity-$$GOOS-$$GOARCH$$BUILDSUFFIX" -tags "$(TAGS),with_v2ray_api"
