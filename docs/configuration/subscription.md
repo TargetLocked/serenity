@@ -133,6 +133,8 @@ Subscription update interval.
 
 `1h` is used by default.
 
+A subscription whose `url` or `user_agent` changed is updated at startup, whatever the interval.
+
 To update all subscriptions now, send `SIGUSR1` to the running server
 (`systemctl kill -s USR1 --kill-whom=main serenity` for the systemd service). Not available on Windows.
 

@@ -101,8 +101,14 @@ func (m *Manager) Start() error {
 		savedSubscription := m.cacheFile.LoadSubscription(m.ctx, subscription.Name)
 		if savedSubscription != nil {
 			subscription.rawServers = savedSubscription.Content
-			subscription.LastUpdated = savedSubscription.LastUpdated
-			subscription.LastEtag = savedSubscription.LastEtag
+			// keep serving the saved servers until the first update, but fetch them again
+			// if the request changed: the old ETag and update time belong to the old one
+			if savedSubscription.URL == subscription.URL && savedSubscription.UserAgent == subscription.UserAgent {
+				subscription.LastUpdated = savedSubscription.LastUpdated
+				subscription.LastEtag = savedSubscription.LastEtag
+			} else {
+				m.logger.Info("subscription ", subscription.Name, " changed, updating")
+			}
 			m.processSubscription(subscription, false)
 		}
 	}
@@ -208,11 +214,7 @@ func (m *Manager) update(subscription *Subscription) error {
 			m.processSubscription(subscription, false)
 		}
 		subscription.LastUpdated = time.Now()
-		err = m.cacheFile.StoreSubscription(m.ctx, subscription.Name, &cachefile.Subscription{
-			Content:     subscription.rawServers,
-			LastUpdated: subscription.LastUpdated,
-			LastEtag:    subscription.LastEtag,
-		})
+		err = m.storeSubscription(subscription)
 		if err != nil {
 			return err
 		}
@@ -239,16 +241,22 @@ func (m *Manager) update(subscription *Subscription) error {
 		subscription.LastEtag = eTagHeader
 	}
 	subscription.LastUpdated = time.Now()
-	err = m.cacheFile.StoreSubscription(m.ctx, subscription.Name, &cachefile.Subscription{
-		Content:     subscription.rawServers,
-		LastUpdated: subscription.LastUpdated,
-		LastEtag:    subscription.LastEtag,
-	})
+	err = m.storeSubscription(subscription)
 	if err != nil {
 		return err
 	}
 	m.logger.Info("updated subscription ", subscription.Name, ": ", len(subscription.rawServers), " servers")
 	return nil
+}
+
+func (m *Manager) storeSubscription(subscription *Subscription) error {
+	return m.cacheFile.StoreSubscription(m.ctx, subscription.Name, &cachefile.Subscription{
+		Content:     subscription.rawServers,
+		LastUpdated: subscription.LastUpdated,
+		LastEtag:    subscription.LastEtag,
+		URL:         subscription.URL,
+		UserAgent:   subscription.UserAgent,
+	})
 }
 
 func (s *Subscription) pinsSPKI() bool {

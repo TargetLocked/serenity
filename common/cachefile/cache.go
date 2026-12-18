@@ -84,7 +84,7 @@ func (c *CacheFile) Close() error {
 }
 
 func (c *CacheFile) LoadSubscription(ctx context.Context, name string) *Subscription {
-	var subscription Subscription
+	var subscription *Subscription
 	err := c.DB.View(func(tx *bbolt.Tx) error {
 		bucket := tx.Bucket(bucketSubscription)
 		if bucket == nil {
@@ -94,12 +94,13 @@ func (c *CacheFile) LoadSubscription(ctx context.Context, name string) *Subscrip
 		if data == nil {
 			return nil
 		}
+		subscription = new(Subscription)
 		return subscription.UnmarshalBinary(ctx, data)
 	})
 	if err != nil {
 		return nil
 	}
-	return &subscription
+	return subscription
 }
 
 func (c *CacheFile) StoreSubscription(ctx context.Context, name string, subscription *Subscription) error {

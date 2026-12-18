@@ -15,11 +15,14 @@ type Subscription struct {
 	Content     []option.Outbound
 	LastUpdated time.Time
 	LastEtag    string
+	// URL and UserAgent are what the content was fetched with; empty in version 1 entries.
+	URL       string
+	UserAgent string
 }
 
 func (c *Subscription) MarshalBinary(ctx context.Context) ([]byte, error) {
 	var buffer bytes.Buffer
-	buffer.WriteByte(1)
+	buffer.WriteByte(2)
 	content, err := json.MarshalContext(ctx, c.Content)
 	if err != nil {
 		return nil, err
@@ -40,6 +43,14 @@ func (c *Subscription) MarshalBinary(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	err = varbin.Write(&buffer, binary.BigEndian, c.URL) //nolint:staticcheck // keep the cache file format
+	if err != nil {
+		return nil, err
+	}
+	err = varbin.Write(&buffer, binary.BigEndian, c.UserAgent) //nolint:staticcheck // keep the cache file format
+	if err != nil {
+		return nil, err
+	}
 	return buffer.Bytes(), nil
 }
 
@@ -49,7 +60,6 @@ func (c *Subscription) UnmarshalBinary(ctx context.Context, data []byte) error {
 	if err != nil {
 		return err
 	}
-	_ = version
 	contentLength, err := binary.ReadUvarint(reader)
 	if err != nil {
 		return err
@@ -70,6 +80,17 @@ func (c *Subscription) UnmarshalBinary(ctx context.Context, data []byte) error {
 	}
 	c.LastUpdated = time.Unix(lastUpdatedUnix, 0)
 	err = varbin.Read(reader, binary.BigEndian, &c.LastEtag) //nolint:staticcheck // keep the cache file format
+	if err != nil {
+		return err
+	}
+	if version < 2 {
+		return nil
+	}
+	err = varbin.Read(reader, binary.BigEndian, &c.URL) //nolint:staticcheck // keep the cache file format
+	if err != nil {
+		return err
+	}
+	err = varbin.Read(reader, binary.BigEndian, &c.UserAgent) //nolint:staticcheck // keep the cache file format
 	if err != nil {
 		return err
 	}

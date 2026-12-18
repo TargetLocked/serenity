@@ -68,3 +68,40 @@ func TestUpdateAllForce(t *testing.T) {
 	manager.updateAll(true)
 	require.Equal(t, 1, requests)
 }
+
+func TestStartRequestChanged(t *testing.T) {
+	cacheFile := cachefile.New(filepath.Join(t.TempDir(), "cache.db"))
+	require.NoError(t, cacheFile.Start())
+	defer cacheFile.Close()
+	lastUpdated := time.Unix(time.Now().Unix(), 0)
+	saved := option.Subscription{Name: "s", URL: "http://a/", UserAgent: "ua"}
+	start := func(t *testing.T, subscription option.Subscription) *Subscription {
+		require.NoError(t, cacheFile.StoreSubscription(context.Background(), "s", &cachefile.Subscription{
+			LastUpdated: lastUpdated,
+			LastEtag:    "etag",
+			URL:         saved.URL,
+			UserAgent:   saved.UserAgent,
+		}))
+		manager, err := NewSubscriptionManager(context.Background(), logger.NOP(), cacheFile, []option.Subscription{subscription})
+		require.NoError(t, err)
+		t.Cleanup(func() { manager.Close() })
+		require.NoError(t, manager.Start())
+		return manager.subscriptions[0]
+	}
+
+	t.Run("unchanged", func(t *testing.T) {
+		subscription := start(t, saved)
+		require.Equal(t, lastUpdated, subscription.LastUpdated)
+		require.Equal(t, "etag", subscription.LastEtag)
+	})
+	for name, changed := range map[string]option.Subscription{
+		"url":        {Name: "s", URL: "http://b/", UserAgent: "ua"},
+		"user agent": {Name: "s", URL: "http://a/", UserAgent: "other"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			subscription := start(t, changed)
+			require.True(t, subscription.LastUpdated.IsZero())
+			require.Empty(t, subscription.LastEtag)
+		})
+	}
+}
