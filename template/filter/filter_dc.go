@@ -16,12 +16,16 @@ func filterDc(metadata metadata.Metadata, options *option.Options) error {
 	}
 	for idx, outbound := range options.Outbounds {
 		if outbound.Type == C.TypeURLTest {
-			filterDcUrltestInplace(options.Outbounds[idx].Options.(*option.URLTestOutboundOptions))
+			options.Outbounds[idx].Options = filterDcURLTest(outbound.Options.(*option.URLTestOutboundOptions))
 		}
 	}
 	return nil
 }
 
-func filterDcUrltestInplace(o *option.URLTestOutboundOptions) {
-	o.MaxSuccessiveFailures = 0
+// filterDcURLTest returns a copy, because the options may be shared with the server configuration.
+func filterDcURLTest(o *option.URLTestOutboundOptions) *option.URLTestOutboundOptions {
+	filtered := *o
+	filtered.MaxSuccessiveFailures = 0
+	filtered.JitterFactor = 0
+	return &filtered
 }

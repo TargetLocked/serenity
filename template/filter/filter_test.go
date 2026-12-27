@@ -109,3 +109,31 @@ func TestFilter1130(t *testing.T) {
 	require.True(t, options.Outbounds[0].Options.(*option.TrojanOutboundOptions).TLS.Enabled)
 	require.Len(t, trojanOptions.TLS.CertificatePublicKeySHA256, 1, "subscription outbounds must not be modified")
 }
+
+func TestFilterDc(t *testing.T) {
+	t.Parallel()
+	shared := &option.URLTestOutboundOptions{
+		Outbounds:             []string{"a"},
+		Tolerance:             50,
+		MaxSuccessiveFailures: 3,
+		JitterFactor:          1,
+	}
+	render := func(userAgent string) *option.URLTestOutboundOptions {
+		options := &option.Options{
+			Outbounds: []option.Outbound{{Type: C.TypeURLTest, Tag: "auto", Options: shared}},
+		}
+		require.NoError(t, filterDc(metadata.Metadata{UserAgent: userAgent}, options))
+		return options.Outbounds[0].Options.(*option.URLTestOutboundOptions)
+	}
+
+	filtered := render("sing-box 1.14.0")
+	require.Zero(t, filtered.MaxSuccessiveFailures)
+	require.Zero(t, filtered.JitterFactor)
+	require.Equal(t, uint16(50), filtered.Tolerance)
+	require.Equal(t, []string{"a"}, filtered.Outbounds)
+
+	// filtering for one client must not affect the shared options
+	kept := render("sing-box 1.14.0-abcdef+dance-crate")
+	require.Equal(t, uint16(3), kept.MaxSuccessiveFailures)
+	require.Equal(t, float64(1), kept.JitterFactor)
+}
