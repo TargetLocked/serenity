@@ -19,7 +19,7 @@ require (
 	golang.org/x/time v0.16.0
 )
 
-replace github.com/sagernet/sing-box => github.com/targetlocked/sing-box v0.0.0-20261227205310-2ac800368cf5
+replace github.com/sagernet/sing-box => github.com/targetlocked/sing-box v0.0.0-20261229214122-15cb57f1b7fc
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect

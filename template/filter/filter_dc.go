@@ -27,5 +27,6 @@ func filterDcURLTest(o *option.URLTestOutboundOptions) *option.URLTestOutboundOp
 	filtered := *o
 	filtered.MaxSuccessiveFailures = 0
 	filtered.JitterFactor = 0
+	filtered.Bandwidth = nil
 	return &filtered
 }

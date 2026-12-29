@@ -117,6 +117,7 @@ func TestFilterDc(t *testing.T) {
 		Tolerance:             50,
 		MaxSuccessiveFailures: 3,
 		JitterFactor:          1,
+		Bandwidth:             &option.URLTestBandwidthOptions{PauseAfter: 3},
 	}
 	render := func(userAgent string) *option.URLTestOutboundOptions {
 		options := &option.Options{
@@ -129,6 +130,7 @@ func TestFilterDc(t *testing.T) {
 	filtered := render("sing-box 1.14.0")
 	require.Zero(t, filtered.MaxSuccessiveFailures)
 	require.Zero(t, filtered.JitterFactor)
+	require.Nil(t, filtered.Bandwidth)
 	require.Equal(t, uint16(50), filtered.Tolerance)
 	require.Equal(t, []string{"a"}, filtered.Outbounds)
 
@@ -136,4 +138,5 @@ func TestFilterDc(t *testing.T) {
 	kept := render("sing-box 1.14.0-abcdef+dance-crate")
 	require.Equal(t, uint16(3), kept.MaxSuccessiveFailures)
 	require.Equal(t, float64(1), kept.JitterFactor)
+	require.Equal(t, &option.URLTestBandwidthOptions{PauseAfter: 3}, kept.Bandwidth)
 }
