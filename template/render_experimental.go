@@ -19,9 +19,7 @@ func (t *Template) renderExperimental(ctx context.Context, metadata M.Metadata, 
 			Enabled:     true,
 			CacheID:     profileName,
 			StoreFakeIP: t.EnableFakeIP,
-		}
-		if !t.DisableDNSLeak {
-			options.Experimental.CacheFile.StoreDNS = true
+			StoreDNS:    true,
 		}
 	}
 
